@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+// CI passes -PversionCode=<run number> so every release can update the previous one.
+def appVersionCode = (project.findProperty('versionCode') ?: '2') as int
+def hasKeystore = System.getenv('KEYSTORE_FILE') != null
+
+android {
+    namespace 'com.hex.snooze'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.hex.snooze"
+        minSdk 28
+        // Deliberately 28: apps targeting below Android 10 can still switch Wi-Fi off,
+        // and apps targeting below Android 13 can still switch Bluetooth off directly.
+        targetSdk 28
+        versionCode appVersionCode
+        versionName "1.9"
+    }
+
+    signingConfigs {
+        release {
+            if (hasKeystore) {
+                storeFile file(System.getenv('KEYSTORE_FILE'))
+                storePassword System.getenv('STORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Your own key when the secrets exist, otherwise the CI debug key (still installable).
+            signingConfig hasKeystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
